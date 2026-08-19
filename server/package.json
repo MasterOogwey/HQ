@@ -7,7 +7,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "vitest run",
     "start": "node index.js"
   },
   "dependencies": {
@@ -16,7 +16,7 @@
     "express-session": "^1.18.0"
   },
   "devDependencies": {
-    "vitest": "^2.1.1",
-    "supertest": "^7.0.0"
+    "supertest": "^7.0.0",
+    "vitest": "^4.1.11"
   }
 }
