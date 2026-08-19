@@ -14,6 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export function createApp(db, { passwordHash, sessionSecret, sessionStore } = {}) {
   const app = express();
+  app.set('trust proxy', 1);
   app.use(express.json());
   app.use(buildSessionMiddleware(sessionSecret, sessionStore));
 

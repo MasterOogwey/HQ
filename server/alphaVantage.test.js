@@ -29,6 +29,30 @@ describe('fetchQuote', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('returns a bad_payload error instead of NaN when rate-limited', async () => {
+    const db = createDb(':memory:');
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        Information: 'Thank you for using Alpha Vantage! Our standard API rate limit is 25 requests per day.',
+      }),
+    });
+    const result = await fetchQuote(db, 'AAPL', { fetchImpl, apiKey: 'x', maxDaily: 22 });
+    expect(result).toEqual({ error: 'bad_payload' });
+    expect(Number.isNaN(result.price)).toBe(false);
+    expect(result.changePct).toBeUndefined();
+  });
+
+  it('keeps a valid price when only the change percent is unparseable', async () => {
+    const db = createDb(':memory:');
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ 'Global Quote': { '05. price': '99.50' } }),
+    });
+    const result = await fetchQuote(db, 'AAPL', { fetchImpl, apiKey: 'x', maxDaily: 22 });
+    expect(result).toEqual({ price: 99.5, changePct: null });
+  });
+
   it('returns a quota_exceeded error and makes no network call when budget is spent', async () => {
     const db = createDb(':memory:');
     for (let i = 0; i < 22; i++) recordRequest(db);

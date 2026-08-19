@@ -6,6 +6,17 @@ import { createApp } from './app.js';
 import { scheduleJobs } from './jobs.js';
 import { createSessionStore } from './sessionStore.js';
 
+const REQUIRED_ENV = ['APP_PASSWORD_HASH', 'SESSION_SECRET'];
+const missing = REQUIRED_ENV.filter(name => !process.env[name]);
+if (missing.length > 0) {
+  console.error(
+    `Missing required environment variable(s): ${missing.join(', ')}.\n` +
+    'Set them in the environment (or a .env file at the repo root) before starting the server. ' +
+    'See .env.example for the full list.'
+  );
+  process.exit(1);
+}
+
 const dbPath = process.env.DB_PATH || './data/hq.db';
 if (dbPath !== ':memory:') {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });

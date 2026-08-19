@@ -8,19 +8,29 @@ export function buildSessionMiddleware(secret, store) {
     resave: false,
     saveUninitialized: false,
     store,
-    cookie: { httpOnly: true, maxAge: 1000 * 60 * 60 * 24 * 30 },
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 1000 * 60 * 60 * 24 * 30,
+    },
   });
 }
 
 export function loginRouter(passwordHash) {
   const router = express.Router();
   router.post('/login', async (req, res) => {
-    const { password } = req.body || {};
-    if (!password || !(await bcrypt.compare(password, passwordHash))) {
-      return res.status(401).json({ error: 'Invalid password' });
+    try {
+      const { password } = req.body || {};
+      if (!password || !passwordHash || !(await bcrypt.compare(password, passwordHash))) {
+        return res.status(401).json({ error: 'Invalid password' });
+      }
+      req.session.authenticated = true;
+      res.json({ ok: true });
+    } catch (err) {
+      console.error('login failed', err);
+      res.status(500).json({ error: 'Login failed' });
     }
-    req.session.authenticated = true;
-    res.json({ ok: true });
   });
   return router;
 }

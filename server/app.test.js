@@ -19,6 +19,19 @@ describe('createApp', () => {
     expect(res.status).toBe(401);
   });
 
+  it('gates every authenticated API route behind a session', async () => {
+    const db = createDb(':memory:');
+    const app = createApp(db, { passwordHash: await bcrypt.hash('pw', 10), sessionSecret: 's' });
+    const paths = [
+      '/api/tickers', '/api/todos', '/api/approvals', '/api/focus-areas',
+      '/api/projects', '/api/news', '/api/metrics',
+    ];
+    for (const path of paths) {
+      const res = await request(app).get(path);
+      expect(res.status, `${path} should require auth`).toBe(401);
+    }
+  });
+
   it('serves metrics after login', async () => {
     const db = createDb(':memory:');
     const app = createApp(db, { passwordHash: await bcrypt.hash('pw', 10), sessionSecret: 's' });

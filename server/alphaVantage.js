@@ -28,7 +28,11 @@ export async function fetchQuote(db, symbol, { fetchImpl, apiKey, maxDaily }) {
   const quote = data['Global Quote'] || {};
   const price = parseFloat(quote['05. price']);
   const changePct = parseFloat(String(quote['10. change percent'] || '').replace('%', ''));
-  return { price, changePct };
+  // A rate-limit / error payload has no 'Global Quote', so the parse yields NaN.
+  // Returning an error keeps NaN (which node:sqlite binds as NULL) out of
+  // price_cache, so the last known-good cached price survives.
+  if (Number.isNaN(price)) return { error: 'bad_payload' };
+  return { price, changePct: Number.isNaN(changePct) ? null : changePct };
 }
 
 export async function fetchNews(db, { fetchImpl, apiKey, maxDaily }) {
