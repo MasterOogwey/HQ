@@ -4,9 +4,11 @@
 
 **Goal:** Build and deploy HQ, a real full-stack personal dashboard (React/Tailwind frontend, Express/SQLite backend) covering recruiting/coursework/side-project tracking, live-ish market data, and daily finance news — reachable at a real URL with all data persisted server-side.
 
-**Architecture:** Single repo, two workspaces (`client/`, `server/`). Express serves `/api/*` and the built client from one process; SQLite (`better-sqlite3`) is the only datastore, accessed through an injectable `db` instance so routes are testable without touching disk. All external Alpha Vantage calls funnel through one budget-guarded wrapper. Deployed as a single Render Web Service with a persistent disk for the DB file.
+**Architecture:** Single repo, two workspaces (`client/`, `server/`). Express serves `/api/*` and the built client from one process; SQLite (via Node's built-in `node:sqlite` module — see amendment below) is the only datastore, accessed through an injectable `db` instance so routes are testable without touching disk. All external Alpha Vantage calls funnel through one budget-guarded wrapper. Deployed as a single Render Web Service with a persistent disk for the DB file, running Node 24.
 
-**Tech Stack:** Node.js, Express, better-sqlite3, express-session, bcrypt, Vitest + Supertest (backend tests), Vite, React, TypeScript, Tailwind CSS, lucide-react, Vitest (frontend unit tests where noted). Alpha Vantage REST API for quotes + news.
+**Tech Stack:** Node.js 24 (`node:sqlite` built-in — no native module), Express, express-session with a custom SQLite-backed store, bcrypt, Vitest + Supertest (backend tests), Vite, React, TypeScript, Tailwind CSS, lucide-react, Vitest (frontend unit tests where noted). Alpha Vantage REST API for quotes + news.
+
+> **Amendment (ruling, recorded during execution):** the plan originally specified `better-sqlite3` + `better-sqlite3-session-store`. `better-sqlite3` requires native compilation (Python + MSVC) and no prebuilt binary exists for this environment's Node version — confirmed via `prebuild-install` failure. Node 24 ships a built-in `node:sqlite` module (`DatabaseSync`) with an API compatible enough with the plan's `.prepare(sql).run()/.get()/.all()`/`.exec()` usage that no route code changes — only `db.js`'s connection setup changes. This also requires `engines.node >= "24.0.0"` in `server/package.json` and a `.node-version` file for Render (added to Task 22). Every task below reflects this amendment already; where a step still shows `better-sqlite3` in surrounding prose, `node:sqlite` is the binding choice.
 
 **Spec:** [docs/superpowers/specs/2026-08-19-hq-dashboard-design.md](../specs/2026-08-19-hq-dashboard-design.md)
 
@@ -45,17 +47,18 @@ Create `server/package.json`:
   "name": "hq-server",
   "version": "1.0.0",
   "main": "index.js",
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "test": "vitest run",
     "start": "node index.js"
   },
   "dependencies": {
-    "better-sqlite3": "^11.3.0",
     "bcrypt": "^5.1.1",
     "express": "^4.19.2",
-    "express-session": "^1.18.0",
-    "better-sqlite3-session-store": "^0.1.0",
-    "node-fetch": "^3.3.2"
+    "express-session": "^1.18.0"
   },
   "devDependencies": {
     "vitest": "^2.1.1",
@@ -63,6 +66,8 @@ Create `server/package.json`:
   }
 }
 ```
+
+No SQLite package dependency — `node:sqlite` is a Node 24 built-in (`import { DatabaseSync } from 'node:sqlite'`), and `node-fetch` is dropped since Node 24 has a global `fetch`.
 
 - [ ] **Step 3: Create root orchestration package.json**
 
@@ -161,7 +166,7 @@ Expected: FAIL — `createDb` is not defined / module not found.
 - [ ] **Step 3: Implement `server/db.js`**
 
 ```js
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS tickers (
@@ -234,8 +239,8 @@ const CONNECTORS = [
 ];
 
 export function createDb(path) {
-  const db = new Database(path);
-  db.pragma('journal_mode = WAL');
+  const db = new DatabaseSync(path);
+  db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
 
   const insertArea = db.prepare(
@@ -269,12 +274,12 @@ git commit -m "feat: add SQLite schema and connection module"
 ## Task 3: Auth (session + login + requireAuth middleware)
 
 **Files:**
-- Create: `server/auth.js`
-- Test: `server/auth.test.js`
+- Create: `server/auth.js`, `server/sessionStore.js`
+- Test: `server/auth.test.js`, `server/sessionStore.test.js`
 
 **Interfaces:**
-- Consumes: nothing from earlier tasks besides `createDb` (for test setup only).
-- Produces: `buildSessionMiddleware(secret)` → express-session middleware; `loginRouter(passwordHash)` → Express router with `POST /login`; `requireAuth(req, res, next)` middleware that 401s without a valid session.
+- Consumes: `createDb` from Task 2 (for test setup, and `sessionStore.js`'s own table creation).
+- Produces: `buildSessionMiddleware(secret, store)` → express-session middleware; `loginRouter(passwordHash)` → Express router with `POST /login`; `requireAuth(req, res, next)` middleware that 401s without a valid session; `createSessionStore(db)` → an `express-session`-compatible `Store` backed by a `sessions` table on the same SQLite db, so sessions survive server restarts (spec: Auth — "SQLite session store so sessions survive server restarts"). No external session-store package — `node:sqlite`'s `DatabaseSync` needs nothing beyond the `prepare/run/get` calls already used elsewhere.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -368,11 +373,138 @@ export function requireAuth(req, res, next) {
 Run: `npm test --prefix server -- auth.test.js`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Write the failing session-store test**
+
+```js
+// server/sessionStore.test.js
+import { describe, it, expect, vi } from 'vitest';
+import { createDb } from './db.js';
+import { createSessionStore } from './sessionStore.js';
+
+describe('createSessionStore', () => {
+  it('round-trips a session through set/get', () => {
+    const db = createDb(':memory:');
+    const store = createSessionStore(db);
+    const sess = { cookie: { expires: new Date(Date.now() + 60000) }, authenticated: true };
+    store.set('sid1', sess, (err) => {
+      expect(err).toBeFalsy();
+      store.get('sid1', (err2, loaded) => {
+        expect(err2).toBeFalsy();
+        expect(loaded).toEqual(sess);
+      });
+    });
+  });
+
+  it('returns null for a missing session', () => {
+    const db = createDb(':memory:');
+    const store = createSessionStore(db);
+    const cb = vi.fn();
+    store.get('missing', cb);
+    expect(cb).toHaveBeenCalledWith(null, null);
+  });
+
+  it('removes a session on destroy', () => {
+    const db = createDb(':memory:');
+    const store = createSessionStore(db);
+    const sess = { cookie: {}, authenticated: true };
+    store.set('sid2', sess, () => {
+      store.destroy('sid2', () => {
+        const cb = vi.fn();
+        store.get('sid2', cb);
+        expect(cb).toHaveBeenCalledWith(null, null);
+      });
+    });
+  });
+
+  it('treats an expired session as missing', () => {
+    const db = createDb(':memory:');
+    const store = createSessionStore(db);
+    const sess = { cookie: { expires: new Date(Date.now() - 1000) }, authenticated: true };
+    store.set('sid3', sess, () => {
+      const cb = vi.fn();
+      store.get('sid3', cb);
+      expect(cb).toHaveBeenCalledWith(null, null);
+    });
+  });
+});
+```
+
+- [ ] **Step 6: Run test to verify it fails**
+
+Run: `npm test --prefix server -- sessionStore.test.js`
+Expected: FAIL — module not found.
+
+- [ ] **Step 7: Implement `server/sessionStore.js`**
+
+```js
+import session from 'express-session';
+
+class SqliteSessionStore extends session.Store {
+  constructor(db) {
+    super();
+    this.db = db;
+    db.exec(`CREATE TABLE IF NOT EXISTS sessions (
+      sid TEXT PRIMARY KEY,
+      sess TEXT NOT NULL,
+      expires INTEGER
+    )`);
+  }
+
+  get(sid, cb) {
+    try {
+      const row = this.db.prepare('SELECT sess, expires FROM sessions WHERE sid = ?').get(sid);
+      if (!row) return cb(null, null);
+      if (row.expires && row.expires < Date.now()) {
+        this.db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid);
+        return cb(null, null);
+      }
+      cb(null, JSON.parse(row.sess));
+    } catch (err) {
+      cb(err);
+    }
+  }
+
+  set(sid, sess, cb) {
+    try {
+      const expires = sess.cookie && sess.cookie.expires
+        ? new Date(sess.cookie.expires).getTime()
+        : Date.now() + 1000 * 60 * 60 * 24;
+      const json = JSON.stringify(sess);
+      this.db.prepare(
+        `INSERT INTO sessions (sid, sess, expires) VALUES (?, ?, ?)
+         ON CONFLICT(sid) DO UPDATE SET sess = excluded.sess, expires = excluded.expires`
+      ).run(sid, json, expires);
+      cb(null);
+    } catch (err) {
+      cb(err);
+    }
+  }
+
+  destroy(sid, cb) {
+    try {
+      this.db.prepare('DELETE FROM sessions WHERE sid = ?').run(sid);
+      cb(null);
+    } catch (err) {
+      cb(err);
+    }
+  }
+}
+
+export function createSessionStore(db) {
+  return new SqliteSessionStore(db);
+}
+```
+
+- [ ] **Step 8: Run test to verify it passes**
+
+Run: `npm test --prefix server -- sessionStore.test.js`
+Expected: PASS
+
+- [ ] **Step 9: Commit**
 
 ```bash
-git add server/auth.js server/auth.test.js
-git commit -m "feat: add password-gate auth with session middleware"
+git add server/auth.js server/auth.test.js server/sessionStore.js server/sessionStore.test.js
+git commit -m "feat: add password-gate auth with SQLite-backed session store"
 ```
 
 ---
@@ -1633,11 +1765,13 @@ import 'dotenv/config';
 import { createDb } from './db.js';
 import { createApp } from './app.js';
 import { scheduleJobs } from './jobs.js';
+import { createSessionStore } from './sessionStore.js';
 
 const db = createDb(process.env.DB_PATH || './data/hq.db');
 const app = createApp(db, {
   passwordHash: process.env.APP_PASSWORD_HASH,
   sessionSecret: process.env.SESSION_SECRET,
+  sessionStore: createSessionStore(db),
 });
 
 scheduleJobs(db, {
@@ -2612,13 +2746,19 @@ git commit -m "fix: responsive layout adjustments for full-width desktop and mob
 ## Task 22: Render deployment config
 
 **Files:**
-- Create: `render.yaml`
+- Create: `render.yaml`, `.node-version`
 - Modify: `README.md`
 
 **Interfaces:**
 - None — this is deployment configuration, not application code.
 
-- [ ] **Step 1: Create `render.yaml`**
+- [ ] **Step 1: Create `.node-version` (pins Node 24 so `node:sqlite`, used since the Task 1/2 amendment, is available on Render)**
+
+```
+24
+```
+
+- [ ] **Step 2: Create `render.yaml`**
 
 ```yaml
 services:
@@ -2645,7 +2785,7 @@ services:
       sizeGB: 1
 ```
 
-- [ ] **Step 2: Write deployment steps into `README.md`**
+- [ ] **Step 3: Write deployment steps into `README.md`**
 
 ```markdown
 ## Deploying to Render
@@ -2668,7 +2808,7 @@ npm run dev:client            # terminal 2, proxies /api to :3000
 ```
 ```
 
-- [ ] **Step 3: Verify the production build runs locally**
+- [ ] **Step 4: Verify the production build runs locally**
 
 ```bash
 npm run build
@@ -2677,21 +2817,22 @@ npm start
 
 Visit `http://localhost:3000`, confirm the built client loads and logs in successfully against the real server (not the Vite dev server).
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add render.yaml README.md
+git add render.yaml .node-version README.md
 git commit -m "chore: add Render deployment config and setup docs"
 ```
 
-- [ ] **Step 5: Hand off to the user for the actual Render account steps**
+- [ ] **Step 6: Hand off to the user for the actual Render account steps**
 
-Steps 3-5 of the README's deploy section (GitHub push, Render blueprint creation, env var entry) require the user's own GitHub/Render accounts — flag this back to the user rather than attempting it, per the deployment being an external-account action.
+Steps 1-2 and 5 of the README's deploy section (GitHub push, Render blueprint creation, env var entry) require the user's own GitHub/Render accounts — flag this back to the user rather than attempting it, per the deployment being an external-account action.
 
 ---
 
 ## Self-Review Notes
 
 - **Spec coverage:** Header (Task 15), metrics row (15), hero ring + briefing (16), focus donuts (17), markets strip (18), three-column row (19), projects table + quick-log (20), persistence for every editable field (Tasks 5-9 routes, consumed by 15-20), icons via lucide-react throughout (no emoji), responsive collapse (21), deployment (22), API budget fix (Task 4/12). All spec sections have a task.
-- **Type consistency checked:** `Metrics` type (Task 15) matches the `/api/metrics` response shape from Task 11. `Ticker`/`Todo`/`Approval`/`Area`/`Project` client-side types match each route's JSON response field names (`camelCase` on the wire, mapped from `snake_case` columns in each router).
-- **No placeholders:** every step has literal, runnable code; the only "TBD"-shaped item is Task 22 Step 5, which is explicitly an external-account action for the user, not a deferred implementation detail.
+- **Type consistency checked:** `Metrics` type (Task 15) matches the `/api/metrics` response shape from Task 11 — Task 15's dispatch carries the pre-flight ruling to include `progressPercent` in the type. `Ticker`/`Todo`/`Approval`/`Area`/`Project` client-side types match each route's JSON response field names (`camelCase` on the wire, mapped from `snake_case` columns in each router).
+- **No placeholders:** every step has literal, runnable code; the only "TBD"-shaped item is Task 22 Step 6, which is explicitly an external-account action for the user, not a deferred implementation detail.
+- **Execution amendment:** `better-sqlite3` → `node:sqlite` swap recorded at the top of this document and in the SDD ledger; Tasks 1-3 and 12 reflect it directly in their code blocks.
