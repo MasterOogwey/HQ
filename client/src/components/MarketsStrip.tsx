@@ -31,7 +31,7 @@ export default function MarketsStrip() {
 
   return (
     <div className="w-full px-6 py-2">
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-y-2">
         <h2 className="font-heading text-sm uppercase tracking-wide text-slate-400">Markets</h2>
         <form onSubmit={addTicker} className="flex items-center gap-2">
           <input
