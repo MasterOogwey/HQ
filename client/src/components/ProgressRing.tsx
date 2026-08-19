@@ -15,14 +15,17 @@ export default function ProgressRing({
         <circle
           cx={size / 2} cy={size / 2} r={radius}
           strokeWidth={strokeWidth} fill="none"
-          stroke="#3fb950" strokeLinecap="round"
+          strokeLinecap="round"
           strokeDasharray={circumference}
           strokeDashoffset={offset}
+          className="stroke-accent-up"
           style={{ transition: 'stroke-dashoffset 0.6s ease' }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-heading text-3xl text-slate-100">{Math.round(percent)}%</span>
+        <span className="font-heading text-slate-100" style={{ fontSize: Math.round(size * 0.15) }}>
+          {Math.round(percent)}%
+        </span>
         {label && <span className="mt-1 text-xs text-slate-500">{label}</span>}
       </div>
     </div>
