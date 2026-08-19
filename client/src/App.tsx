@@ -10,6 +10,7 @@ import MarketsStrip from './components/MarketsStrip';
 import TodoList from './components/TodoList';
 import ApprovalsList from './components/ApprovalsList';
 import AgentsCard from './components/AgentsCard';
+import ProjectsTable from './components/ProjectsTable';
 import type { Metrics } from './components/MetricsRow';
 
 export default function App() {
@@ -42,6 +43,7 @@ export default function App() {
         <ApprovalsList />
         <AgentsCard />
       </div>
+      <ProjectsTable />
     </div>
   );
 }
