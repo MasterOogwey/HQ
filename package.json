@@ -1,0 +1,11 @@
+{
+  "name": "hq",
+  "private": true,
+  "scripts": {
+    "build": "npm install --prefix client && npm run build --prefix client",
+    "start": "npm install --prefix server && node server/index.js",
+    "dev:client": "npm run dev --prefix client",
+    "dev:server": "node server/index.js",
+    "test:server": "npm test --prefix server"
+  }
+}
