@@ -36,4 +36,32 @@ describe('todos router', () => {
     const res = await request(app).get('/api/todos');
     expect(res.body).toEqual([]);
   });
+
+  it('rejects POST with missing text', async () => {
+    const res = await request(app).post('/api/todos').send({});
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+
+  it('rejects POST with blank text', async () => {
+    const res = await request(app).post('/api/todos').send({ text: '   ' });
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+
+  it('rejects PATCH with non-boolean done', async () => {
+    const create = await request(app).post('/api/todos').send({ text: 'Task' });
+    const id = create.body.id;
+    const res = await request(app).patch(`/api/todos/${id}`).send({ done: 'yes' });
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
+
+  it('rejects PATCH with missing done', async () => {
+    const create = await request(app).post('/api/todos').send({ text: 'Task' });
+    const id = create.body.id;
+    const res = await request(app).patch(`/api/todos/${id}`).send({});
+    expect(res.status).toBe(400);
+    expect(res.body).toHaveProperty('error');
+  });
 });
