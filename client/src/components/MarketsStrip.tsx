@@ -9,7 +9,9 @@ export default function MarketsStrip() {
   const [input, setInput] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const load = () => apiGet('/tickers').then(setTickers);
+  const load = () => apiGet('/tickers')
+    .then(setTickers)
+    .catch(err => console.error('Failed to load tickers', err));
   useEffect(() => { load(); }, []);
 
   async function addTicker(e: React.FormEvent) {
@@ -25,8 +27,13 @@ export default function MarketsStrip() {
   }
 
   async function removeTicker(symbol: string) {
-    await apiDelete(`/tickers/${symbol}`);
-    await load();
+    try {
+      await apiDelete(`/tickers/${symbol}`);
+      await load();
+    } catch (err) {
+      console.error('Failed to remove ticker', err);
+      setError((err as Error).message);
+    }
   }
 
   return (

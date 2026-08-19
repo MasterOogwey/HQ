@@ -7,11 +7,19 @@ type Area = { id: number; name: string; percent: number };
 export default function FocusAreas() {
   const [areas, setAreas] = useState<Area[]>([]);
 
-  useEffect(() => { apiGet('/focus-areas').then(setAreas); }, []);
+  const load = () => apiGet('/focus-areas')
+    .then(setAreas)
+    .catch(err => console.error('Failed to load focus areas', err));
+  useEffect(() => { load(); }, []);
 
   async function updatePercent(id: number, percent: number) {
     setAreas(prev => prev.map(a => (a.id === id ? { ...a, percent } : a)));
-    await apiPatch(`/focus-areas/${id}`, { percent });
+    try {
+      await apiPatch(`/focus-areas/${id}`, { percent });
+    } catch (err) {
+      console.error('Failed to update focus area', err);
+      await load(); // roll the optimistic update back to true server state
+    }
   }
 
   return (

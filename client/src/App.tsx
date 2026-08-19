@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { apiGet } from './api';
+import { apiGet, setUnauthorizedHandler } from './api';
 import Login from './components/Login';
 import Header from './components/Header';
 import MetricsRow from './components/MetricsRow';
@@ -17,12 +17,27 @@ export default function App() {
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
 
+  // Any API call anywhere in the app that comes back 401 (an expired session)
+  // sends us back to the login screen, not just the initial /metrics fetch.
+  useEffect(() => {
+    setUnauthorizedHandler(() => setAuthed(false));
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   useEffect(() => {
     apiGet('/metrics').then(m => { setMetrics(m); setAuthed(true); }).catch(() => setAuthed(false));
   }, []);
 
   if (authed === null) return null;
-  if (!authed) return <Login onSuccess={() => apiGet('/metrics').then(m => { setMetrics(m); setAuthed(true); })} />;
+  if (!authed) {
+    return (
+      <Login
+        onSuccess={() => apiGet('/metrics')
+          .then(m => { setMetrics(m); setAuthed(true); })
+          .catch(err => console.error('Failed to load metrics after login', err))}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full bg-surface font-body">

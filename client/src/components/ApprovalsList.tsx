@@ -6,12 +6,18 @@ type Approval = { id: number; title: string; description: string | null; status:
 
 export default function ApprovalsList() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
-  const load = () => apiGet('/approvals').then(setApprovals);
+  const load = () => apiGet('/approvals')
+    .then(setApprovals)
+    .catch(err => console.error('Failed to load approvals', err));
   useEffect(() => { load(); }, []);
 
   async function resolve(id: number, status: 'accepted' | 'rejected') {
-    await apiPatch(`/approvals/${id}`, { status });
-    await load();
+    try {
+      await apiPatch(`/approvals/${id}`, { status });
+      await load();
+    } catch (err) {
+      console.error('Failed to resolve approval', err);
+    }
   }
 
   const pending = approvals.filter(a => a.status === 'pending');

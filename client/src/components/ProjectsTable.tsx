@@ -17,20 +17,32 @@ export default function ProjectsTable() {
   const [logText, setLogText] = useState('');
   const [logResult, setLogResult] = useState<string | null>(null);
 
-  const load = () => apiGet('/projects').then(setProjects);
+  const load = () => apiGet('/projects')
+    .then(setProjects)
+    .catch(err => console.error('Failed to load projects', err));
   useEffect(() => { load(); }, []);
 
   async function updateStatus(id: number, status: string) {
     setProjects(prev => prev.map(p => (p.id === id ? { ...p, status } : p)));
-    await apiPatch(`/projects/${id}`, { status });
+    try {
+      await apiPatch(`/projects/${id}`, { status });
+    } catch (err) {
+      console.error('Failed to update project status', err);
+      await load(); // roll the optimistic status change back to true server state
+    }
   }
 
   async function submitLog(e: React.FormEvent) {
     e.preventDefault();
-    const res = await apiPost('/projects/quick-log', { text: logText });
-    setLogResult(res.matched ? `Updated ${res.projectName}` : 'No matching project found');
-    setLogText('');
-    await load();
+    try {
+      const res = await apiPost('/projects/quick-log', { text: logText });
+      setLogResult(res.matched ? `Updated ${res.projectName}` : 'No matching project found');
+      setLogText('');
+      await load();
+    } catch (err) {
+      console.error('Failed to submit quick log', err);
+      setLogResult('Could not save that log — please try again.');
+    }
   }
 
   return (

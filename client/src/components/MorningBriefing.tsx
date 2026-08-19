@@ -12,7 +12,11 @@ const TAG_STYLES: Record<NewsItem['tag'], string> = {
 export default function MorningBriefing() {
   const [items, setItems] = useState<NewsItem[]>([]);
 
-  useEffect(() => { apiGet('/news').then(setItems); }, []);
+  useEffect(() => {
+    apiGet('/news')
+      .then(setItems)
+      .catch(err => console.error('Failed to load morning briefing', err));
+  }, []);
 
   return (
     <div className="rounded-lg border border-surface-border bg-surface-raised p-5">

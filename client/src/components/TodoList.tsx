@@ -8,20 +8,31 @@ export default function TodoList() {
   const [text, setText] = useState('');
   const [dueTime, setDueTime] = useState('');
 
-  const load = () => apiGet('/todos').then(setTodos);
+  const load = () => apiGet('/todos')
+    .then(setTodos)
+    .catch(err => console.error('Failed to load todos', err));
   useEffect(() => { load(); }, []);
 
   async function addTodo(e: React.FormEvent) {
     e.preventDefault();
     if (!text.trim()) return;
-    await apiPost('/todos', { text: text.trim(), dueTime: dueTime || undefined });
-    setText(''); setDueTime('');
-    await load();
+    try {
+      await apiPost('/todos', { text: text.trim(), dueTime: dueTime || undefined });
+      setText(''); setDueTime('');
+      await load();
+    } catch (err) {
+      console.error('Failed to add todo', err);
+    }
   }
 
   async function toggle(id: number, done: boolean) {
     setTodos(prev => prev.map(t => (t.id === id ? { ...t, done } : t)));
-    await apiPatch(`/todos/${id}`, { done });
+    try {
+      await apiPatch(`/todos/${id}`, { done });
+    } catch (err) {
+      console.error('Failed to update todo', err);
+      await load(); // roll the optimistic toggle back to true server state
+    }
   }
 
   return (
