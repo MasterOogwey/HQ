@@ -1764,12 +1764,18 @@ export function scheduleJobs(db, { apiKey, maxDaily, fetchImpl = fetch, priceInt
 
 ```js
 import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
 import { createDb } from './db.js';
 import { createApp } from './app.js';
 import { scheduleJobs } from './jobs.js';
 import { createSessionStore } from './sessionStore.js';
 
-const db = createDb(process.env.DB_PATH || './data/hq.db');
+const dbPath = process.env.DB_PATH || './data/hq.db';
+if (dbPath !== ':memory:') {
+  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+}
+const db = createDb(dbPath);
 const app = createApp(db, {
   passwordHash: process.env.APP_PASSWORD_HASH,
   sessionSecret: process.env.SESSION_SECRET,
