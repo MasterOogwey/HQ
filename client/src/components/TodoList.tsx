@@ -41,6 +41,7 @@ export default function TodoList() {
           className="flex-1 rounded border border-surface-border bg-surface px-2 py-1 text-sm outline-none focus:border-slate-500" />
         <input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)}
           className="w-28 rounded border border-surface-border bg-surface px-2 py-1 text-sm outline-none focus:border-slate-500" />
+        <button type="submit" className="rounded bg-slate-100 px-3 py-1 text-sm font-medium text-surface">Add</button>
       </form>
     </div>
   );
