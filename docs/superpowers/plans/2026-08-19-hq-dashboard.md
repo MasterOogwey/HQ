@@ -2494,9 +2494,9 @@ export default function TodoList() {
           </li>
         ))}
       </ul>
-      <form onSubmit={addTodo} className="mt-3 flex gap-2">
+      <form onSubmit={addTodo} className="mt-3 flex flex-wrap gap-2">
         <input value={text} onChange={e => setText(e.target.value)} placeholder="New task"
-          className="flex-1 rounded border border-surface-border bg-surface px-2 py-1 text-sm outline-none focus:border-slate-500" />
+          className="min-w-0 flex-1 rounded border border-surface-border bg-surface px-2 py-1 text-sm outline-none focus:border-slate-500" />
         <input type="time" value={dueTime} onChange={e => setDueTime(e.target.value)}
           className="w-28 rounded border border-surface-border bg-surface px-2 py-1 text-sm outline-none focus:border-slate-500" />
         <button type="submit" className="rounded bg-slate-100 px-3 py-1 text-sm font-medium text-surface">Add</button>
