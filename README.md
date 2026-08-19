@@ -16,7 +16,7 @@ Personal command-center dashboard — recruiting, coursework, and side-project t
 ```bash
 npm install --prefix server
 npm install --prefix client
-cp .env.example server/.env   # fill in APP_PASSWORD_HASH, SESSION_SECRET, ALPHA_VANTAGE_API_KEY
+cp .env.example .env          # fill in APP_PASSWORD_HASH, SESSION_SECRET, ALPHA_VANTAGE_API_KEY
 npm run dev:server            # terminal 1
 npm run dev:client            # terminal 2, proxies /api to :3000
 ```
