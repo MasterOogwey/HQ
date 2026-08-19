@@ -1,58 +1,46 @@
 import { useState } from 'react';
 import { apiPost } from '../api';
 
-interface LoginProps {
-  onSuccess: () => void;
-}
-
-export default function Login({ onSuccess }: LoginProps) {
+export default function Login({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    setLoading(true);
-
+    setSubmitting(true);
+    setError(null);
     try {
       await apiPost('/login', { password });
       onSuccess();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed');
+      setError((err as Error).message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
-  };
+  }
 
   return (
-    <div className="min-h-screen w-full bg-surface flex items-center justify-center font-body">
-      <div className="w-full max-w-sm px-6">
-        <h1 className="font-heading text-2xl mb-6">HQ Dashboard</h1>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="password" className="block text-sm mb-2">
-              Password
-            </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              disabled={loading}
-              className="w-full px-3 py-2 bg-surface-raised border border-surface-border rounded text-slate-200"
-            />
-          </div>
-          {error && <div className="text-accent-down text-sm">{error}</div>}
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full px-3 py-2 bg-accent-up text-surface rounded font-medium hover:opacity-90 disabled:opacity-50"
-          >
-            {loading ? 'Logging in...' : 'Login'}
-          </button>
-        </form>
-      </div>
+    <div className="flex min-h-screen w-full items-center justify-center bg-surface">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-lg border border-surface-border bg-surface-raised p-8">
+        <h1 className="mb-6 font-heading text-3xl text-slate-100">HQ</h1>
+        <input
+          type="password"
+          autoFocus
+          value={password}
+          onChange={e => setPassword(e.target.value)}
+          placeholder="Password"
+          className="w-full rounded border border-surface-border bg-surface px-3 py-2 text-slate-100 outline-none focus:border-slate-500"
+        />
+        {error && <p className="mt-2 text-sm text-accent-down">{error}</p>}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="mt-4 w-full rounded bg-slate-100 py-2 font-medium text-surface disabled:opacity-50"
+        >
+          {submitting ? 'Signing in…' : 'Enter'}
+        </button>
+      </form>
     </div>
   );
 }
