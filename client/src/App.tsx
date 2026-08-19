@@ -5,6 +5,7 @@ import Header from './components/Header';
 import MetricsRow from './components/MetricsRow';
 import ProgressRing from './components/ProgressRing';
 import MorningBriefing from './components/MorningBriefing';
+import FocusAreas from './components/FocusAreas';
 import type { Metrics } from './components/MetricsRow';
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
           <MorningBriefing />
         </div>
       )}
+      <FocusAreas />
     </div>
   );
 }
