@@ -9,6 +9,8 @@
 **Tech Stack:** Node.js 24 (`node:sqlite` built-in — no native module), Express, express-session with a custom SQLite-backed store, bcrypt, Vitest + Supertest (backend tests), Vite, React, TypeScript, Tailwind CSS, lucide-react, Vitest (frontend unit tests where noted). Alpha Vantage REST API for quotes + news.
 
 > **Amendment (ruling, recorded during execution):** the plan originally specified `better-sqlite3` + `better-sqlite3-session-store`. `better-sqlite3` requires native compilation (Python + MSVC) and no prebuilt binary exists for this environment's Node version — confirmed via `prebuild-install` failure. Node 24 ships a built-in `node:sqlite` module (`DatabaseSync`) with an API compatible enough with the plan's `.prepare(sql).run()/.get()/.all()`/`.exec()` usage that no route code changes — only `db.js`'s connection setup changes. This also requires `engines.node >= "24.0.0"` in `server/package.json` and a `.node-version` file for Render (added to Task 22). Every task below reflects this amendment already; where a step still shows `better-sqlite3` in surrounding prose, `node:sqlite` is the binding choice.
+>
+> **Amendment 2 (ruling, recorded during Task 2):** `vitest@^2.1.1` (the version originally pinned in Task 1's `server/package.json`) cannot resolve `node:sqlite` at all — its Vite-based SSR module resolver strips the `node:` prefix and throws `Failed to load url sqlite`, confirmed by direct reproduction. `vitest@^4.1.11` resolves it correctly out of the box, no extra config needed (verified by removing a config file an implementer had added while troubleshooting — the newer version alone is sufficient). Ruling: bump to `vitest@^4.1.11` rather than switch test runners; every remaining task's vitest/`vi.fn()`-based test code stays valid as written. `server/package.json`'s `vitest` devDependency version above already reflects this.
 
 **Spec:** [docs/superpowers/specs/2026-08-19-hq-dashboard-design.md](../specs/2026-08-19-hq-dashboard-design.md)
 
@@ -61,7 +63,7 @@ Create `server/package.json`:
     "express-session": "^1.18.0"
   },
   "devDependencies": {
-    "vitest": "^2.1.1",
+    "vitest": "^4.1.11",
     "supertest": "^7.0.0"
   }
 }
