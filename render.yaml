@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: hq
+    runtime: node
+    plan: starter
+    buildCommand: npm run build
+    startCommand: npm start
+    envVars:
+      - key: APP_PASSWORD_HASH
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ALPHA_VANTAGE_API_KEY
+        sync: false
+      - key: MAX_DAILY_REQUESTS
+        value: "22"
+      - key: DB_PATH
+        value: /data/hq.db
+    disk:
+      name: hq-data
+      mountPath: /data
+      sizeGB: 1
