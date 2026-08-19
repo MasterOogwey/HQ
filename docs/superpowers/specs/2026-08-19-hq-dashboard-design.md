@@ -57,15 +57,29 @@ Minimal single-password gate — not a multi-user account system.
 | `project_logs` | id, project_id, raw_text, created_at | History of quick-log entries |
 | `news_cache` | id, headline, tag, url, fetched_at | Refreshed daily |
 | `connectors` | name, is_live | Seeded: Market Data=true, News=true, Akari=false, Idea Council=false |
+| `api_usage` | date, count | Tracks Alpha Vantage calls made today; enforces `MAX_DAILY_REQUESTS` |
 
 ## Key behaviors
 
-- **Price refresh**: background interval (~20 min) fetches quotes for tracked
-  tickers from Alpha Vantage, writes to `price_cache`. Frontend reads only the
-  cache. A manual "refresh now" action exists but is server-side rate-limited to
-  avoid burning the daily API quota (free tier ≈ 25 requests/day). On fetch failure,
-  the last cached price is served with a "stale" indicator rather than erroring.
-- **News**: fetched once daily via Alpha Vantage news/sentiment. Selection priority:
+- **Shared API budget**: a single `api_usage` table (date, count) tracks every
+  Alpha Vantage call made that day (price + news + manual refresh, all draw from
+  the same pool). A `MAX_DAILY_REQUESTS` env var (default 22, leaving a 3-request
+  buffer under the ~25/day free-tier limit) is a hard ceiling enforced in one
+  wrapper function that every Alpha Vantage call goes through — once hit, further
+  calls are refused for the rest of the day (server keeps serving cached data; the
+  UI shows "quota reached, resumes tomorrow").
+- **Price refresh**: scheduled fetches happen only during market hours
+  (9:30-16:00 ET, since prices don't move outside that window anyway), spaced out
+  so `tickers_tracked × cycles_per_day` stays within the remaining budget after
+  reserving 1 request/day for news. Cadence is recomputed at market open each day
+  from the current ticker count — e.g. 5 tickers → 4 cycles/day (every ~2h), 2
+  tickers → 7 cycles/day (hourly). This means adding more tickers automatically
+  slows the refresh cadence rather than blowing the budget. A manual "refresh now"
+  action is also available, gated by the same shared budget check. On fetch
+  failure or exhausted budget, the last cached price is served with a "stale"
+  indicator rather than erroring.
+- **News**: fetched once daily via Alpha Vantage news/sentiment (reserved first out
+  of the daily budget, before price-refresh cadence is computed). Selection priority:
   finance/market headlines first (topics: financial_markets, economy_macro,
   economy_monetary, earnings, ipo, mergers_and_acquisitions); a general/major-news
   item may be included only if clearly high-relevance. Capped at 3-5 bullets total,
