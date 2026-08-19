@@ -7,6 +7,9 @@ import ProgressRing from './components/ProgressRing';
 import MorningBriefing from './components/MorningBriefing';
 import FocusAreas from './components/FocusAreas';
 import MarketsStrip from './components/MarketsStrip';
+import TodoList from './components/TodoList';
+import ApprovalsList from './components/ApprovalsList';
+import AgentsCard from './components/AgentsCard';
 import type { Metrics } from './components/MetricsRow';
 
 export default function App() {
@@ -34,6 +37,11 @@ export default function App() {
       )}
       <FocusAreas />
       <MarketsStrip />
+      <div className="grid w-full grid-cols-1 gap-4 px-6 py-2 md:grid-cols-3">
+        <TodoList />
+        <ApprovalsList />
+        <AgentsCard />
+      </div>
     </div>
   );
 }
