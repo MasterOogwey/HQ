@@ -123,7 +123,7 @@ git commit -m "chore: scaffold client/server workspaces"
 - Test: `server/db.test.js`
 
 **Interfaces:**
-- Produces: `createDb(path)` → better-sqlite3 instance with schema applied and seed rows inserted. `path === ':memory:'` for tests.
+- Produces: `createDb(path)` → `node:sqlite` `DatabaseSync` instance with schema applied and seed rows inserted. `path === ':memory:'` for tests.
 
 - [ ] **Step 1: Write the failing test**
 
