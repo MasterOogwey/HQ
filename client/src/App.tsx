@@ -3,6 +3,8 @@ import { apiGet } from './api';
 import Login from './components/Login';
 import Header from './components/Header';
 import MetricsRow from './components/MetricsRow';
+import ProgressRing from './components/ProgressRing';
+import MorningBriefing from './components/MorningBriefing';
 import type { Metrics } from './components/MetricsRow';
 
 export default function App() {
@@ -20,6 +22,14 @@ export default function App() {
     <div className="min-h-screen w-full bg-surface font-body">
       <Header pendingApprovals={metrics?.approvalsPending ?? 0} />
       {metrics && <MetricsRow metrics={metrics} />}
+      {metrics && (
+        <div className="grid w-full grid-cols-1 gap-4 px-6 py-2 lg:grid-cols-[auto,1fr]">
+          <div className="flex items-center justify-center rounded-lg border border-surface-border bg-surface-raised p-6">
+            <ProgressRing percent={metrics.progressPercent} label="tasks + approvals handled" />
+          </div>
+          <MorningBriefing />
+        </div>
+      )}
     </div>
   );
 }
