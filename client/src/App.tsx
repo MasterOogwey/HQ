@@ -14,7 +14,7 @@ export default function App() {
   }, []);
 
   if (authed === null) return null;
-  if (!authed) return <Login onSuccess={() => apiGet('/metrics').then(setMetrics)} />;
+  if (!authed) return <Login onSuccess={() => apiGet('/metrics').then(m => { setMetrics(m); setAuthed(true); })} />;
 
   return (
     <div className="min-h-screen w-full bg-surface font-body">
